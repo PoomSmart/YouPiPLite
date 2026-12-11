@@ -97,6 +97,11 @@ BOOL YTSingleVideo_isLivePlayback_override = NO;
     %orig;
 }
 
+- (void)appWillResignActive {
+    activatePiPBase(self);
+    %orig;
+}
+
 %end
 
 %hook YTIPlayabilityStatus

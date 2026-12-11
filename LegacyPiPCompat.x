@@ -22,13 +22,32 @@ static void forceRenderViewType(YTHotConfig *hotConfig) {
     forceRenderViewTypeHot(hamplayerHotConfig);
 }
 
-static MLAVPlayer *makeAVPlayer(id self, MLVideo *video, MLInnerTubePlayerConfig *playerConfig, MLPlayerStickySettings *stickySettings, BOOL gimmeAlloc) {
+@interface MLAVPlayer (YouPiPLite)
+- (instancetype)initWithVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings externalPlaybackActive:(BOOL)externalPlaybackActive mediaPlayerResources:(id)mediaPlayerResources;
+@end
+
+@interface MLDefaultPlayerViewFactory (YouPiPLite)
+- (MLAVPlayerLayerView *)AVPlayerViewForPlayerConfig:(MLInnerTubePlayerConfig *)config;
+@end
+
+static MLAVPlayer *makeAVPlayer(id self, MLVideo *video, MLInnerTubePlayerConfig *playerConfig, MLPlayerStickySettings *stickySettings, id mediaPlayerResources, BOOL gimmeAlloc) {
     BOOL externalPlaybackActive = [(MLAVPlayer *)[self valueForKey:@"_activePlayer"] externalPlaybackActive];
-    MLAVPlayer *player = gimmeAlloc ? [((MLPlayerPool *)self).gimme allocOf:%c(MLAVPlayer)] : [%c(MLAVPlayer) alloc];
-    player = [player initWithVideo:video playerConfig:playerConfig stickySettings:stickySettings externalPlaybackActive:externalPlaybackActive];
+    Class MLAVPlayerClass = %c(MLAVPlayer);
+    MLAVPlayer *player = gimmeAlloc ? [((MLPlayerPool *)self).gimme allocOf:MLAVPlayerClass] : [MLAVPlayerClass alloc];
+    if ([MLAVPlayerClass instancesRespondToSelector:@selector(initWithVideo:playerConfig:stickySettings:externalPlaybackActive:mediaPlayerResources:)])
+        player = [player initWithVideo:video playerConfig:playerConfig stickySettings:stickySettings externalPlaybackActive:externalPlaybackActive mediaPlayerResources:mediaPlayerResources];
+    else
+        player = [player initWithVideo:video playerConfig:playerConfig stickySettings:stickySettings externalPlaybackActive:externalPlaybackActive];
     if (stickySettings)
         player.rate = stickySettings.rate;
     return player;
+}
+
+static MLAVPlayerLayerView *makeAVPlayerView(id self, MLVideo *video, MLInnerTubePlayerConfig *playerConfig) {
+    MLDefaultPlayerViewFactory *factory = [self valueForKey:@"_playerViewFactory"];
+    if ([factory respondsToSelector:@selector(AVPlayerViewForPlayerConfig:)])
+        return [factory AVPlayerViewForPlayerConfig:playerConfig];
+    return [factory AVPlayerViewForVideo:video playerConfig:playerConfig];
 }
 
 %hook MLPIPController
@@ -54,33 +73,31 @@ static MLAVPlayer *makeAVPlayer(id self, MLVideo *video, MLInnerTubePlayerConfig
 %hook MLPlayerPoolImpl
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings {
-    return makeAVPlayer(self, video, playerConfig, stickySettings, NO);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, nil, NO);
 }
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings latencyLogger:(id)latencyLogger {
-    return makeAVPlayer(self, video, playerConfig, stickySettings, NO);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, nil, NO);
 }
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings latencyLogger:(id)latencyLogger reloadContext:(id)reloadContext {
-    return makeAVPlayer(self, video, playerConfig, stickySettings, NO);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, nil, NO);
 }
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings latencyLogger:(id)latencyLogger reloadContext:(id)reloadContext mediaPlayerResources:(id)mediaPlayerResources {
-    return makeAVPlayer(self, video, playerConfig, stickySettings, NO);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, mediaPlayerResources, NO);
 }
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings latencyLogger:(id)latencyLogger reloadContext:(id)reloadContext mediaPlayerResources:(id)mediaPlayerResources recompositeProvider:(id)recompositeProvider {
-    return makeAVPlayer(self, video, playerConfig, stickySettings);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, mediaPlayerResources, NO);
 }
 
 - (MLAVPlayerLayerView *)playerViewForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig {
-    MLDefaultPlayerViewFactory *factory = [self valueForKey:@"_playerViewFactory"];
-    return [factory AVPlayerViewForVideo:video playerConfig:playerConfig];
+    return makeAVPlayerView(self, video, playerConfig);
 }
 
 - (MLAVPlayerLayerView *)playerViewForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig mediaPlayerResources:(id)mediaPlayerResources {
-    MLDefaultPlayerViewFactory *factory = [self valueForKey:@"_playerViewFactory"];
-    return [factory AVPlayerViewForVideo:video playerConfig:playerConfig];
+    return makeAVPlayerView(self, video, playerConfig);
 }
 
 - (BOOL)canQueuePlayerPlayVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig {
@@ -100,16 +117,15 @@ static MLAVPlayer *makeAVPlayer(id self, MLVideo *video, MLInnerTubePlayerConfig
 %hook MLPlayerPool
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings {
-    return makeAVPlayer(self, video, playerConfig, stickySettings, YES);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, nil, YES);
 }
 
 - (id)acquirePlayerForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig stickySettings:(MLPlayerStickySettings *)stickySettings latencyLogger:(id)latencyLogger {
-    return makeAVPlayer(self, video, playerConfig, stickySettings, YES);
+    return makeAVPlayer(self, video, playerConfig, stickySettings, nil, YES);
 }
 
 - (MLAVPlayerLayerView *)playerViewForVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig {
-    MLDefaultPlayerViewFactory *factory = [self valueForKey:@"_playerViewFactory"];
-    return [factory AVPlayerViewForVideo:video playerConfig:playerConfig];
+    return makeAVPlayerView(self, video, playerConfig);
 }
 
 - (BOOL)canUsePlayerView:(id)playerView forVideo:(MLVideo *)video playerConfig:(MLInnerTubePlayerConfig *)playerConfig {
