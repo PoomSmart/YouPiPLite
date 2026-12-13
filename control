@@ -1,7 +1,7 @@
 Package: com.ps.youpiplite
 Name: YouPiPLite
 Depends: mobilesubstrate, firmware (>= 11.0)
-Version: 1.0.1
+Version: 1.0.2
 Architecture: iphoneos-arm
 Description: Enables native PiP in iOS YouTube app.
 Maintainer: PoomSmart

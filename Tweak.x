@@ -115,3 +115,19 @@ BOOL YTSingleVideo_isLivePlayback_override = NO;
 }
 
 %end
+
+%hook YTHotConfig
+
+- (BOOL)iosPlayerClientSharedConfigSkipPipToggleOnStateChange {
+    return NO;
+}
+
+- (BOOL)iosPlayerClientSharedConfigOffsetPipControllerTimeRangeWithSbdlCurrentTime {
+    return NO;
+}
+
+- (BOOL)iosPlayerClientSharedConfigDefaultOffPremiumPip {
+    return NO;
+}
+
+%end
